@@ -1,4 +1,4 @@
-# APT Studio
+# OpentheDoors DepotMaker
 
 Un éditeur et visualiseur graphique de dépôts APT (Debian/Ubuntu), qui s’utilise directement dans le navigateur.
 Rien n’est envoyé nulle part : tout reste sur votre machine.
