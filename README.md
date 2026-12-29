@@ -1,4 +1,4 @@
-# OpentheDoors DepotMaker
+# APT Studio
 
 Un éditeur et visualiseur graphique de dépôts APT (Debian/Ubuntu), qui s’utilise directement dans le navigateur.
 Rien n’est envoyé nulle part : tout reste sur votre machine.
@@ -27,7 +27,21 @@ Pour démarrer, ouvrez `index.html`.
 - `Packages`, `Packages.gz` ou `Release` seuls
 - le projet (JSON), un tableau CSV, un `sources.list`
 
-Le dépôt exporté n’est pas signé : utilisez `[trusted=yes]` dans `sources.list`, ou signez `Release` vous-même.
+Sans clé privée, le dépôt exporté n’est pas signé : utilisez `[trusted=yes]` dans `sources.list`.
+
+## Signer le dépôt (clés GPG)
+
+- Onglet **Dépôt › Clés GPG** : générer une clé (Ed25519 ou RSA 3072/4096, validité, phrase secrète facultative) ou importer la vôtre.
+- Avec une clé privée, l’export ZIP ajoute **InRelease** et **Release.gpg** et joint la clé publique (`.gpg` et `.asc`) ; le `sources.list` généré utilise alors `signed-by`. La case « Signer à l’export » active ou non la signature.
+- Vous pouvez exporter la clé publique, la clé privée (à garder secrète) et le certificat de révocation. La clé n’est mémorisée dans le navigateur que si vous le demandez.
+- **Keyring .deb** : fabrique un paquet qui installe la clé publique dans `/usr/share/keyrings/` (et, en option, un fichier `.sources` avec `Signed-By`). Il peut être téléchargé et/ou ajouté directement au dépôt.
+
+## Métadonnées AppStream
+
+- Onglet **Dépôt › AppStream** (ou bouton AppStream dans l’inspecteur) : pour chaque paquet, identifiant, type, nom, résumé, description, licences, liens, catégories, mots-clés, icône (nom du thème, adresse web ou image importée), captures d’écran, versions, couleurs de marque, classification OARS.
+- Aperçu en direct du `metainfo.xml` et de l’entrée DEP-11 ; import d’un `metainfo.xml` existant.
+- L’export du dépôt ajoute automatiquement le catalogue **DEP-11** (`Components-<arch>.yml.gz` et icônes 64/128 px) référencé dans `Release`. « Exporter (ZIP) » fournit les `metainfo.xml` et icônes à intégrer aux paquets.
+- La vérification signale les fiches AppStream incomplètes.
 
 ## Façons de voir les paquets
 
@@ -45,7 +59,7 @@ Le dépôt exporté n’est pas signé : utilisez `[trusted=yes]` dans `sources.
 ## Personnaliser
 
 - Dans l’application (*Paramètres*) : langue français/anglais, thème clair/sombre/auto, couleur d’accentuation, taille des tuiles, densité, taille du texte, animations, sauvegarde automatique.
-- Dans `config.js` : nom, version, affichage du nom et du logo, couleur de base, valeurs par défaut, et barre de titre supplémentaire (`titleBar: true`) avec logo, titre, boutons rapides et recherche.
+- Dans `config.js` : version, signature par défaut, nom, version, affichage du nom et du logo, couleur de base, valeurs par défaut, et barre de titre supplémentaire (`titleBar: true`) avec logo, titre, boutons rapides et recherche.
 - `icon.svg` : l’icône de l’application (onglet du navigateur, en-tête, accueil, À propos). Remplacez le fichier ou indiquez une autre adresse avec `icon` dans `config.js`.
 
 ## Raccourcis

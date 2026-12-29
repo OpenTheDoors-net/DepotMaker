@@ -32,6 +32,7 @@ window.APP_CONFIG = {
 
   /* --- Comportement --- */
   autosave: true,            // sauvegarde automatique du projet dans le navigateur
+  sign: true,    
 
   /* --- Nouveau dépôt --- */
   repoName: '',              // nom par défaut ('' = nom traduit par défaut)

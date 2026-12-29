@@ -135,6 +135,21 @@ APT.parseDeb=async u=>{
   throw new Error('control.tar not found');
 };
 
+/* ---- fabrication d'un .deb (ar + control.tar.gz + data.tar.gz) ---- */
+APT.buildDeb=async({fields,files,conffiles})=>{
+  const dirs=new Set();
+  for(const f of files){const p=f.path.split('/');for(let i=1;i<p.length;i++)dirs.add(p.slice(0,i).join('/'))}
+  const data=[{name:'./',dir:true},...[...dirs].sort().map(d=>({name:'./'+d+'/',dir:true})),...files.map(f=>({name:'./'+f.path,data:f.data,mode:f.mode}))];
+  const dataTar=await U.gzip(U.tar(data));
+  const size=Math.ceil(files.reduce((s,f)=>s+f.data.length,0)/1024);
+  const control=Object.assign({},fields,{'Installed-Size':String(size)});
+  const ctl=[{name:'./',dir:true},{name:'./control',data:U.u8(APT.ser(control))},
+    {name:'./md5sums',data:U.u8(files.map(f=>U.md5(f.data)+'  '+f.path).join('\n')+'\n')}];
+  if(conffiles&&conffiles.length)ctl.push({name:'./conffiles',data:U.u8(conffiles.join('\n')+'\n')});
+  const ctar=await U.gzip(U.tar(ctl));
+  return U.ar([{name:'debian-binary',data:U.u8('2.0\n')},{name:'control.tar.gz',data:ctar},{name:'data.tar.gz',data:dataTar}]);
+};
+
 /* ---- contrôles de cohérence ---- */
 APT.check=(S,idx)=>{
   const L=[],seen=new Map();let nofile=0,nohash=0;
@@ -151,6 +166,7 @@ APT.check=(S,idx)=>{
     else if(arch.length&&f.Architecture!=='all'&&!arch.includes(f.Architecture))add('warn','c_archrel',p,n,f.Architecture);
     if(!f.Description)add('warn','c_nodesc',p,n);
     if(!f.Maintainer)add('warn','c_nomaint',p,n);
+    if(p.as&&typeof AS!=='undefined'){const m=AS.missing(p.as);if(m.length)add('warn','c_as',p,n,m.join(', '))}
     const key=n+'|'+f.Version+'|'+f.Architecture;
     if(seen.has(key))add('error','c_dup',p,n,f.Version,f.Architecture);else seen.set(key,1);
     for(const k of['Depends','Pre-Depends'])for(const g of APT.deps(f[k])){

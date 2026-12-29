@@ -36,7 +36,9 @@ V.home=v=>{
       {i:'import',l:'import',a:'import',c:P[0]},
       {i:'zip',l:'exp_zip',a:'exp:zip',w:1,c:P[3],sub:t('exp_zip_d')},
       {i:'sliders',l:'release',a:'go:release',c:P[2]},
-      {i:'star',l:'sample',a:'sample',c:P[10]}]],
+      {i:'star',l:'sample',a:'sample',c:P[10]},
+      {i:'key',l:'keys',a:'go:keys',c:P[7],sub:GPG.key?(GPG.key.priv?t('gpg_ready'):t('gpg_pubonly')):t('gpg_none_s')},
+      {i:'appstream',l:'appstream',a:'go:appstream',c:P[8],big:S.pkgs.filter(p=>p.as).length}]],
     ['g_app',2,[
       {i:'gear',l:'tab_set',a:'go:settings',c:P[11]},
       {i:'lang',l:'language',a:'lang:toggle',big:APP.cfg.lang.toUpperCase(),c:P[6]},
@@ -121,7 +123,7 @@ APP.renderInsp=()=>{
   el.innerHTML=`<datalist id="dl-sec">${secs.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist><datalist id="dl-arch">${APT.ARCHES.map(x=>`<option>${x}</option>`).join('')}</datalist><datalist id="dl-comp">${APP.comps().map(x=>`<option>${esc(x)}</option>`).join('')}</datalist>
   <div id="inspHead">${ic(APP.icFor(p),'big')}<div class="grow"><h2>${esc(f.Package||'?')}</h2><span class="mut">${esc(f.Version||'')} · ${esc(f.Architecture||'')}${u.sel.size>1?' · '+t('n_sel',u.sel.size):''}</span></div><button data-a="closeInsp" title="${t('close')}">${ic('x')}</button></div>
   <div id="inspBody">
-  <div class="sec row"><button class="sm" data-a="dup">${ic('copy')}${t('dup')}</button><button class="sm" data-a="ctxgraph">${ic('graph')}${t('graph')}</button>${u.sel.size>1?`<button class="sm" data-a="bulk">${ic('sliders')}${t('bulk')}</button>`:''}<button class="sm" data-a="del">${ic('trash')}${t('delete')}</button></div>
+  <div class="sec row"><button class="sm" data-a="dup">${ic('copy')}${t('dup')}</button><button class="sm" data-a="ctxgraph">${ic('graph')}${t('graph')}</button><button class="sm" data-a="asopen">${ic('appstream')}AppStream</button>${u.sel.size>1?`<button class="sm" data-a="bulk">${ic('sliders')}${t('bulk')}</button>`:''}<button class="sm" data-a="del">${ic('trash')}${t('delete')}</button></div>
   <div class="sec"><h4>${t('i_general')}</h4><div class="two">${I('Package')}${I('Version')}${I('Architecture',{list:'dl-arch'})}${I('Component',{list:'dl-comp'})}${I('Section',{list:'dl-sec'})}${I('Priority',{opts:APT.PRIO})}</div>${I('Maintainer')}${I('Homepage')}${I('Source')}${I('Installed-Size')}</div>
   <div class="sec"><h4>${t('col_Description')}</h4>${I('Description',{ta:1,rows:6})}</div>
   <div class="sec"><h4>${t('i_relations')}</h4>${rel.map(k=>`${I(k)}${['Depends','Pre-Depends','Recommends'].includes(k)&&f[k]?`<div class="chips" style="margin:-2px 0 8px">${chips(k)}</div>`:''}`).join('')}</div>

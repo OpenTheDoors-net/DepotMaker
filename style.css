@@ -329,3 +329,16 @@ img.logo{object-fit:contain}
 #quick button:hover{background:#fff2}
 #quick .ic{width:16px;height:16px}
 #apptitle #search{padding-bottom:0}
+
+/* GPG / AppStream */
+.asplit{display:flex;flex:1;min-height:0}
+.aslist{width:270px;flex:none;border-right:1px solid var(--line);background:var(--panel);flex:none}
+.aslist .item{padding:4px 10px}
+.aslist .item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.aslist .item .ic{width:18px;height:18px}
+.aslist .item.on{background:var(--hov);box-shadow:inset 4px 0 var(--acc)}
+#aspane h2 .ic{width:24px;height:24px;color:var(--acc-text);vertical-align:-4px}
+#aspane pre.code{border:1px solid var(--line)}
+code{font:12px Consolas,"Cascadia Mono",monospace;word-break:break-all}
+dialog label.row{align-items:center}
+@media(max-width:760px){.asplit{flex-direction:column}.aslist{width:auto;max-height:30%;border-right:0;border-bottom:1px solid var(--line)}}

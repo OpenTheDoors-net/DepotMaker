@@ -15,7 +15,7 @@ APP.ACC=['#006d60','#0078d7','#00b294','#107c10','#498205','#ca5010','#d83b01','
 APP.color=s=>s?APP.PAL[U.hash(s)%APP.PAL.length]:'#69797e';
 APP.DEF={lang:CFG.lang==='fr'||CFG.lang==='en'?CFG.lang:((navigator.language||'fr').toLowerCase().startsWith('fr')?'fr':'en'),
   theme:CFG.theme||'auto',accent:CFG.accent||'#006d60',tile:CFG.tile||'m',dens:CFG.density||'n',fs:CFG.fontSize||14,
-  mode:CFG.mode||'tiles',perPage:CFG.perPage||100,autosave:CFG.autosave!==false,anim:CFG.animations!==false,group:CFG.group||'Section',sort:'Package',dir:1,insp:CFG.inspector!==false,
+  mode:CFG.mode||'tiles',perPage:CFG.perPage||100,autosave:CFG.autosave!==false,anim:CFG.animations!==false,group:CFG.group||'Section',sort:'Package',dir:1,insp:CFG.inspector!==false,sign:CFG.sign!==false,
   cols:['Package','Version','Architecture','Component','Section','Priority','Installed-Size','Description']};
 APP.COLS=['Package','Version','Architecture','Component','Section','Priority','Maintainer','Installed-Size','Size','Depends','Homepage','Filename','Description','SHA256'];
 
@@ -75,6 +75,9 @@ wand:'M4 20L16 8 M14 6l4 4 M18 3v3 M20 4.5h-3 M6 4v2 M7 5H5',
 clock:'M12 3a9 9 0 100 18 9 9 0 000-18z M12 7v5l3 2',
 panel:'M3 4h18v16H3z M15 4v16',
 sortaz:'M4 6h8 M4 12h12 M4 18h16',
+key:'M8 15a4 4 0 100-8 4 4 0 000 8z M11 11h10 M18 11v4 M21 11v3',
+shield:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4',
+appstream:'M5 8h14l-1 12H6z M9 8a3 3 0 016 0',
 gear:'M12 9a3 3 0 100 6 3 3 0 000-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2'
 };
 const ic=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
@@ -113,13 +116,14 @@ APP.snap=()=>JSON.stringify({aptstudio:1,name:APP.S.name,url:APP.S.url,release:A
 APP.fromProj=j=>{
   const S=APP.newProj();
   S.name=j.name||S.name;S.url=j.url||S.url;S.release=Object.assign(S.release,j.release||{});
-  S.pkgs=(j.pkgs||[]).map(p=>({id:0,comp:p.comp||'main',f:p.f||{},b:p.b}));
+  S.pkgs=(j.pkgs||[]).map(p=>({id:0,comp:p.comp||'main',f:p.f||{},b:p.b,as:p.as}));
   S.nextId=1;S.pkgs.forEach(p=>p.id=S.nextId++);
   return S;
 };
-APP.mutate=(fn,defer)=>{
+APP.mutate=(fn,defer,quiet)=>{
   APP.hist.push(APP.snap());if(APP.hist.length>40)APP.hist.shift();APP.fut=[];
   fn();
+  if(quiet){APP.rev++;APP.save();APP.renderStatus();return}
   if(defer)setTimeout(()=>APP.changed(),0);else APP.changed();
 };
 APP.changed=()=>{APP.rev++;APP.save();APP.refresh()};
@@ -310,13 +314,14 @@ APP.utcNow=()=>new Date().toUTCString().replace('GMT','UTC');
 APP.tree=async()=>{
   if(APP._t&&APP._t.rev===APP.rev)return APP._t;
   const S=APP.S,suite=APP.suite(),base=`dists/${suite}/`,files=[],hs=[];
-  const comps=APP.comps(),arches=APP.arches();
+  const comps=APP.comps(),arches=APP.arches(),seenF=new Set();
   for(const comp of comps)for(const arch of arches){
     const pk=S.pkgs.filter(p=>(p.comp||'main')===comp&&(p.f.Architecture===arch||p.f.Architecture==='all'));
     const txt=U.u8(APT.packagesText(pk)),gz=await U.gzip(txt);
     const dir=`${comp}/binary-${arch}/`;
     const rel=U.u8(`Archive: ${suite}\nComponent: ${comp}\nOrigin: ${S.release.Origin||''}\nLabel: ${S.release.Label||''}\nArchitecture: ${arch}\n`);
     for(const[n,d]of[[dir+'Packages',txt],[dir+'Packages.gz',gz],[dir+'Release',rel]]){files.push({name:base+n,data:d});hs.push({n,d})}
+    for(const f of await AS.repoFiles(comp,arch,suite)){if(seenF.has(f.n))continue;seenF.add(f.n);files.push({name:base+f.n,data:f.d});hs.push({n:f.n,d:f.d})}
   }
   const H={MD5Sum:[],SHA1:[],SHA256:[]};
   for(const h of hs){
@@ -331,7 +336,10 @@ APP.tree=async()=>{
   files.push({name:base+'Release',data:U.u8(rt)});
   return APP._t={rev:APP.rev,files,release:rt,suite};
 };
-APP.sourcesList=()=>`# ${APP.S.name}\n# Dépôt non signé : [trusted=yes] / Unsigned repository: [trusted=yes]\ndeb [trusted=yes] ${APP.S.url||'https://repo.example.org/debian'} ${APP.suite()} ${APP.comps().join(' ')}\n`;
+APP.sourcesList=()=>{
+  const signed=GPG.key&&APP.cfg.sign,opt=signed?`[signed-by=/usr/share/keyrings/${GPG.kname()}.gpg]`:'[trusted=yes]';
+  return`# ${APP.S.name}\n# ${signed?'Dépôt signé / Signed repository':'Dépôt non signé / Unsigned repository'}\ndeb ${opt} ${APP.S.url||'https://repo.example.org/debian'} ${APP.suite()} ${APP.comps().join(' ')}\n`;
+};
 APP.csv=()=>{
   const cols=['Package','Version','Architecture','Component','Section','Priority','Maintainer','Installed-Size','Size','Depends','Homepage','Description'];
   const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
@@ -360,8 +368,15 @@ APP.bulkDialog=async()=>{
 APP.exportZip=async()=>{
   let pool=false;
   if(APP.S.pkgs.some(p=>APP.blobs.has(p.b)))pool=await APP.confirm(t('inc_pool'),t('yes'));
+  let signer=null;
+  if(GPG.canSign()&&APP.cfg.sign){signer=await GPG.unlock();if(!signer)APP.toast(t('gpg_unsigned'),1)}
   await APP.busy(t('exporting'),async()=>{
     const T=await APP.tree(),files=T.files.slice();
+    if(signer){
+      const sg=await GPG.sign(signer,T.release),nm=GPG.kname();
+      files.push({name:`dists/${T.suite}/InRelease`,data:U.u8(sg.inrelease)},{name:`dists/${T.suite}/Release.gpg`,data:U.u8(sg.detached)},
+        {name:nm+'.gpg',data:await GPG.pubBin()},{name:nm+'.asc',data:U.u8(GPG.key.pub)});
+    }
     if(pool)for(const p of APP.S.pkgs){const b=APP.blobs.get(p.b);if(b&&p.f.Filename)files.push({name:p.f.Filename,data:b})}
     files.push({name:'sources.list',data:U.u8(APP.sourcesList())});
     files.push({name:'README.txt',data:U.u8(`${APP.S.name}\nGenerated by ${t('app')} — ${APP.utcNow()}\n\nServe this folder over HTTP(S) and add the line from sources.list to /etc/apt/sources.list.d/.\n`)});
@@ -398,7 +413,7 @@ Object.assign(ACT,{
   dup:()=>{
     const ids=[...APP.ui.sel];if(!ids.length)return;
     const out=[];
-    APP.mutate(()=>{for(const id of ids){const p=APP.pk(id);if(p){const c={comp:p.comp,f:{...p.f}};c.f.Package+='-copy';delete c.f.Filename;out.push(c)}}APP.addPkgs(out)});
+    APP.mutate(()=>{for(const id of ids){const p=APP.pk(id);if(p){const c={comp:p.comp,f:{...p.f},as:p.as?JSON.parse(JSON.stringify(p.as)):undefined};c.f.Package+='-copy';delete c.f.Filename;out.push(c)}}APP.addPkgs(out)});
     APP.ui.sel=new Set(out.map(p=>p.id));APP.ui.insp=out.length?out[out.length-1].id:null;APP.paint();
   },
   del:async()=>{
@@ -486,6 +501,8 @@ APP.ribbonDef=tab=>{
   case'repo':return[
     ['g_pages',[rb('sliders','release','go:release',{on:u.view==='release'}),rb('tree','structure','go:structure',{on:u.view==='structure'}),rb('code','source','go:source',{on:u.view==='source'})]],
     ['g_tools',[rb('wand','fillfn','fillfn'),rb('sortaz','sortall','sortall'),rb('refresh','autorel','autorel'),rb('clock','touch','touch')]],
+    ['g_security',[rb('key','keys','go:keys',{on:u.view==='keys'}),rb('shield','keyringdeb','keyringdeb',{dis:!GPG.key}),col(chk('sign','sign',c.sign))]],
+    ['g_appstream',[rb('appstream','appstream','go:appstream',{on:u.view==='appstream'}),col(sm('import','as_import','asimport'),sm('export','as_export','asexport'))]],
     ['g_import',imp],['g_export',[...exp.slice(0,1),col(sm('doc','Packages','exp:packages'),sm('doc','Release','exp:release'),sm('link','sources.list','exp:sources'))]]];
   case'ana':return[
     ['g_pages',[rb('graph','graph','go:graph',{on:u.view==='graph'}),rb('chart','stats','go:stats',{on:u.view==='stats'}),rb('check','check','go:check',{on:u.view==='check'})]],
@@ -531,7 +548,7 @@ APP.renderSide=()=>{
   s.innerHTML=`<div class="side-head"><b>${t('tab_file')}</b><button data-a="tab:file" title="${t('close')}">${ic('chevl')}</button></div><div class="side-body">
   <h3>${t('g_repo')}</h3>${it('plus','new','new_d','new')}${it('folder','open','open_d','open')}${it('import','import','import_d','import')}${it('clip','paste','paste_d','paste')}${it('cloud','url','url_d','url')}${it('star','sample','sample_d','sample')}
   <h3>${t('g_export')}</h3>${it('zip','exp_zip','exp_zip_d','exp:zip')}${it('doc','Packages','','exp:packages')}${it('zip','Packages.gz','','exp:gz')}${it('doc','Release','','exp:release')}${it('code','exp_json','exp_json_d','exp:json')}${it('table','exp_csv','','exp:csv')}${it('link','sources.list','','exp:sources')}
-  <h3>${t('app')}</h3>${it('gear','tab_set','','go:settings')}${it('lang','lang_toggle','','lang:toggle')}${it('info','about','','about')}</div>`;
+  <h3>${t('app')}</h3>${it('key','keys','','go:keys')}${it('appstream','appstream','','go:appstream')}${it('gear','tab_set','','go:settings')}${it('lang','lang_toggle','','lang:toggle')}${it('info','about','','about')}</div>`;
 };
 APP.renderStatus=()=>{
   const S=APP.S,u=APP.ui,kb=S.pkgs.reduce((s,p)=>s+(+p.f['Installed-Size']||0),0);
